@@ -1,0 +1,6 @@
+# List of additional dependencies for ResiFlowBackend
+# Install with: npm install <package-name>
+mongoose
+jsonwebtoken
+nodemon
+dotenv

@@ -1,0 +1,28 @@
+{
+  "name": "resiflowbackend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "jest",
+    "test-display": "cross-env TEST_DISPLAY=1 jest --verbose",
+    "dev": "nodemon server.js",
+    "start": "npm run install-extra && node app.js",
+    "install-extra": "for /f %i in (requirements.txt) do npm install %i"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0",
+    "supertest": "^6.3.0",
+    "cross-env": "^7.0.3"
+  },
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.21.0",
+    "nodemon": "^3.1.11"
+  }
+}

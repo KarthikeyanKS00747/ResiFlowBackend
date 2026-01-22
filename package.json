@@ -6,7 +6,8 @@
     "test": "jest",
     "test-display": "cross-env TEST_DISPLAY=1 jest --verbose",
     "dev": "nodemon server.js",
-    "start": "npm run install-extra && node app.js",
+    "start": "node server.js",
+    "start-win-extra": "npm run install-extra && node server.js",
     "install-extra": "for /f %i in (requirements.txt) do npm install %i"
   },
   "devDependencies": {

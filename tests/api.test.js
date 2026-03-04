@@ -3,6 +3,13 @@ const app = require('../app');
 const mongoose = require('mongoose');
 const connectDB = require('../db');
 
+// Configuration: Choose test target
+const TEST_MODE = process.env.TEST_MODE || 'local'; // 'local' or 'remote'
+const REMOTE_URL = process.env.TEST_URL || 'https://resiflowbackend.onrender.com';
+
+// Select the app to test
+const testApp = TEST_MODE === 'remote' ? REMOTE_URL : app;
+
 // Helper to print only if TEST_DISPLAY is set
 function logIfDisplay(...args) {
   if (process.env.TEST_DISPLAY) {
@@ -10,6 +17,9 @@ function logIfDisplay(...args) {
     console.log(...args);
   }
 }
+
+logIfDisplay(`\n🎯 Testing mode: ${TEST_MODE.toUpperCase()}`);
+logIfDisplay(`📍 Target: ${TEST_MODE === 'remote' ? REMOTE_URL : 'localhost'}\n`);
 
 describe('ResiFlow API Endpoints', () => {
   // Test data
@@ -29,12 +39,14 @@ describe('ResiFlow API Endpoints', () => {
   // Setup: Connect to DB, register and login before all tests
   beforeAll(async () => {
     try {
-      // Connect to database
-      await connectDB();
-      logIfDisplay('✓ Database connected');
+      // Connect to database only for local testing
+      if (TEST_MODE === 'local') {
+        await connectDB();
+        logIfDisplay('✓ Database connected');
+      }
 
       // Register society and admin
-      const registerRes = await request(app)
+      const registerRes = await request(testApp)
         .post('/api/auth/register-society')
         .send({
           societyName: dummySociety,
@@ -53,7 +65,7 @@ describe('ResiFlow API Endpoints', () => {
       societyId = registerRes.body.society?._id;
 
       // Login to get token
-      const loginRes = await request(app)
+      const loginRes = await request(testApp)
         .post('/api/auth/login')
         .send({
           email: dummyEmail,
@@ -85,7 +97,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== ROOT ENDPOINT ====================
   describe('GET /', () => {
     it('should return welcome message', async () => {
-      const res = await request(app).get('/');
+      const res = await request(testApp).get('/');
       logIfDisplay('✓ GET / response:', res.text);
       expect(res.statusCode).toBe(200);
       expect(res.text).toMatch(/Resiflow/i);
@@ -104,7 +116,7 @@ describe('ResiFlow API Endpoints', () => {
   describe('Auth Endpoints', () => {
     it('POST /api/auth/register-society should register new society', async () => {
       const uniqueEmail = `newadmin${Date.now()}@test.com`;
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/auth/register-society')
         .send({
           societyName: 'Another Society',
@@ -119,7 +131,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('POST /api/auth/login should return token', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/auth/login')
         .send({
           email: dummyEmail,
@@ -131,7 +143,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('POST /api/auth/login should fail with wrong credentials', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/auth/login')
         .send({
           email: dummyEmail,
@@ -145,7 +157,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== FLAT ENDPOINTS ====================
   describe('Flat Endpoints', () => {
     it('POST /api/flats should create a flat (admin)', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/flats')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -161,7 +173,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('GET /api/flats should return all flats', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/flats')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Get flats:', res.body);
@@ -170,7 +182,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('POST /api/flats should require auth', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/flats')
         .send({ block: 'B', flatNumber: '202' });
       expect(res.statusCode).toBe(401);
@@ -180,7 +192,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== FACILITY ENDPOINTS ====================
   describe('Facility Endpoints', () => {
     it('POST /api/facilities should create facility (admin)', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/facilities')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -195,7 +207,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('GET /api/facilities should return all facilities', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/facilities')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Get facilities:', res.body);
@@ -207,7 +219,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== BOOKING ENDPOINTS ====================
   describe('Booking Endpoints', () => {
     it('POST /api/bookings should create a booking', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/bookings')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -227,7 +239,7 @@ describe('ResiFlow API Endpoints', () => {
         logIfDisplay('⚠ Skipping: No booking ID');
         return;
       }
-      const res = await request(app)
+      const res = await request(testApp)
         .patch(`/api/bookings/${bookingId}/approve`)
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Approve booking:', res.body);
@@ -238,7 +250,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== ANNOUNCEMENT ENDPOINTS ====================
   describe('Announcement Endpoints', () => {
     it('POST /api/announcements should create announcement (admin)', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/announcements')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -253,7 +265,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('GET /api/announcements should return all announcements', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/announcements')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Get announcements:', res.body);
@@ -265,7 +277,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== COMPLAINT ENDPOINTS ====================
   describe('Complaint Endpoints', () => {
     it('POST /api/complaints should create a complaint', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/complaints')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -281,7 +293,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('GET /api/complaints should return all complaints', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/complaints')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Get complaints:', res.body);
@@ -294,7 +306,7 @@ describe('ResiFlow API Endpoints', () => {
         logIfDisplay('⚠ Skipping: No complaint ID');
         return;
       }
-      const res = await request(app)
+      const res = await request(testApp)
         .patch(`/api/complaints/${complaintId}/status`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ status: 'RESOLVED' });
@@ -306,7 +318,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== BILLING ENDPOINTS ====================
   describe('Billing Endpoints', () => {
     it('POST /api/billing/generate should generate bills (admin)', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/billing/generate')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -321,7 +333,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('GET /api/billing/my should return my bills', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/billing/my')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Get my bills:', res.body);
@@ -337,7 +349,7 @@ describe('ResiFlow API Endpoints', () => {
         logIfDisplay('⚠ Skipping payment: No bill ID available');
         return;
       }
-      const res = await request(app)
+      const res = await request(testApp)
         .post(`/api/payments/pay/${billId}`)
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Process payment:', res.body);
@@ -345,7 +357,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('POST /api/payments/pay/:billId should fail with invalid bill', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .post('/api/payments/pay/000000000000000000000000')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Payment failed (expected):', res.body);
@@ -356,7 +368,7 @@ describe('ResiFlow API Endpoints', () => {
   // ==================== REPORT ENDPOINTS ====================
   describe('Report Endpoints', () => {
     it('GET /api/reports/finance should return finance report (admin)', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/reports/finance')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Finance report:', res.body);
@@ -365,7 +377,7 @@ describe('ResiFlow API Endpoints', () => {
     });
 
     it('GET /api/reports/complaints should return complaint stats (admin)', async () => {
-      const res = await request(app)
+      const res = await request(testApp)
         .get('/api/reports/complaints')
         .set('Authorization', `Bearer ${adminToken}`);
       logIfDisplay('✓ Complaint stats:', res.body);

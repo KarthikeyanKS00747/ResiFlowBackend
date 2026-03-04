@@ -5,7 +5,8 @@ const announcementSchema = new Schema({
   societyId: Schema.Types.ObjectId,
   title: String,
   message: String,
-  expiryDate: Date
+  expiryDate: Date,
+  isActive: { type: Boolean, default: true }
 }, { timestamps: true });
 
 module.exports = model("Announcement", announcementSchema);

@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BCSE408L Project Report - Society Management System</title>
+    <style>
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            line-height: 1.6;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            font-size: 24pt;
+            margin-bottom: 10px;
+            color: #000;
+        }
+        h2 {
+            font-size: 18pt;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            color: #000;
+            border-bottom: 2px solid #000;
+            padding-bottom: 5px;
+        }
+        h3 {
+            font-size: 14pt;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            color: #000;
+        }
+        h4 {
+            font-size: 12pt;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            color: #000;
+        }
+        h5 {
+            font-size: 11pt;
+            margin-top: 10px;
+            margin-bottom: 8px;
+            color: #000;
+            font-weight: bold;
+        }
+        p {
+            margin: 10px 0;
+            text-align: justify;
+        }
+        .title-page {
+            text-align: center;
+            margin-bottom: 50px;
+            page-break-after: always;
+        }
+        .center {
+            text-align: center;
+        }
+        .bold {
+            font-weight: bold;
+        }
+        pre {
+            background-color: #f5f5f5;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 15px;
+            overflow-x: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 10pt;
+            line-height: 1.4;
+        }
+        code {
+            background-color: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 10pt;
+        }
+        ul, ol {
+            margin: 10px 0;
+            padding-left: 40px;
+        }
+        li {
+            margin: 5px 0;
+        }
+        .abstract {
+            margin: 30px 0;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-left: 4px solid #333;
+        }
+        .section-header {
+            background-color: #e0e0e0;
+            padding: 8px;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="title-page">
+    <h1>BCSE408L Project Report</h1>
+    <h1>SOCIETY MANAGEMENT SYSTEM</h1>
+    <br><br>
+    <p class="center bold">Reg Number: 23BCE2159</p>
+    <br><br><br>
+    <p class="center bold">Under the Supervision of</p>
+    <p class="center">SATISH C. J</p>
+    <p class="center">Associate Professor Grade 2</p>
+    <p class="center">School of Computer Science and Engineering (SCOPE)</p>
+    <br><br><br>
+    <p class="center bold">B.Tech. in Computer Science and Engineering</p>
+    <br><br>
+    <p class="center bold">School of Computer Science and Engineering (SCOPE)</p>
+    <br><br><br>
+    <p class="center bold">February 2026</p>
+</div>
+
+<h2>ABSTRACT</h2>
+<div class="abstract">
+    <p>The Society Management System is a web-based platform designed to digitize and automate the day-to-day operations of residential communities. Traditional society management involves manual record keeping, delayed communication, and inefficient financial tracking, which often leads to human errors and lack of transparency. The proposed system provides a centralized solution that enables administrators and residents to manage financial transactions, complaints, facility bookings, and notifications through a single digital interface.</p>
+    
+    <p>The system offers role-based dashboards to ensure secure and customized access for different users. It automates maintenance bill generation, tracks payments, and generates analytical reports to support administrative decision-making. By reducing paperwork and improving communication efficiency, the system enhances operational transparency and provides a scalable and user-friendly solution for modern residential societies.</p>
+</div>
+
+<h2>CHAPTER 1</h2>
+
+<h3>1. SCOPE OF THE PROJECT</h3>
+<p class="bold">Reg Number: 23BCE2159</p>
+
+<h4>Key Features Implemented:</h4>
+<ul>
+    <li>User registration and secure authentication with JWT</li>
+    <li>Role-based access for Admin and Residents</li>
+    <li>Maintenance bill generation and payment tracking</li>
+    <li>Complaint registration and status monitoring</li>
+    <li>Facility and hall booking management</li>
+    <li>Notification and announcement module</li>
+    <li>Report generation for financial and complaint data</li>
+    <li>Integrated dashboard for administrators and residents</li>
+    <li>Society-level data isolation and management</li>
+</ul>
+
+<h3>2. Market Analysis</h3>
+<p>Existing society management systems primarily focus on basic automation such as maintenance billing, complaint handling, and communication through notices. While these systems reduce manual work, they often lack integrated analytics, scalability, and structured role-based access.</p>
+
+<p>The proposed system addresses these limitations by:</p>
+<ul>
+    <li><strong>Providing a unified platform</strong> for all society operations</li>
+    <li><strong>Offering role-based dashboards</strong> for different users (Admin and Residents)</li>
+    <li><strong>Generating analytical reports</strong> for administrative decision support</li>
+    <li><strong>Ensuring better transparency</strong> in financial transactions</li>
+    <li><strong>Supporting scalability</strong> through modern web technologies (Node.js, Express, MongoDB)</li>
+</ul>
+
+<p>Unlike traditional solutions, this system combines operational automation with data-driven reporting, enabling administrators to monitor activities efficiently and make informed decisions.</p>
+
+<h3>3. Architectural Diagram</h3>
+<p>The system follows a <strong>three-tier web architecture</strong>:</p>
+
+<h4>Presentation Layer</h4>
+<ul>
+    <li>Built using React / Next.js (Frontend - to be integrated)</li>
+    <li>Provides user interface for Admin and Residents</li>
+    <li>Communicates with backend through REST APIs</li>
+</ul>
+
+<h4>Application Layer</h4>
+<p>Developed using <strong>Node.js with Express Framework</strong></p>
+
+<p><strong>Dependencies:</strong></p>
+<pre><code>{
+  "express": "^5.2.1",
+  "mongoose": "^8.21.0",
+  "bcryptjs": "^3.0.3",
+  "jsonwebtoken": "^9.0.3",
+  "cors": "^2.8.6",
+  "dotenv": "^17.2.3"
+}</code></pre>
+
+<p><strong>Handles:</strong></p>
+<ul>
+    <li>Authentication & authorization (JWT-based)</li>
+    <li>Billing logic and bill generation</li>
+    <li>Complaint management</li>
+    <li>Booking services</li>
+    <li>Notification services</li>
+    <li>Dashboard analytics</li>
+</ul>
+
+<p><strong>Application Structure:</strong></p>
+<pre><code>ResiFlowBackend/
+├── app.js                    # Express app configuration
+├── server.js                 # Server initialization
+├── db.js                     # MongoDB connection
+├── middleware/
+│   ├── authMiddleware.js     # JWT authentication
+│   └── roleMiddleware.js     # Role-based access control
+├── models/                   # Mongoose schemas
+│   ├── User.js
+│   ├── Society.js
+│   ├── Flat.js
+│   ├── MaintenanceBill.js
+│   ├── Payment.js
+│   ├── Complaint.js
+│   ├── Booking.js
+│   ├── Facility.js
+│   ├── Announcement.js
+│   └── Notification.js
+└── routes/                   # API endpoints
+    ├── auth.routes.js
+    ├── profile.routes.js
+    ├── dashboard.routes.js
+    ├── flat.routes.js
+    ├── billing.routes.js
+    ├── payment.routes.js
+    ├── complaint.routes.js
+    ├── facility.routes.js
+    ├── booking.routes.js
+    ├── announcement.routes.js
+    └── report.routes.js</code></pre>
+
+<h4>Data Layer</h4>
+<ul>
+    <li><strong>MongoDB database</strong> (NoSQL)</li>
+    <li>Stores all application data with indexing for performance</li>
+</ul>
+
+<p><strong>Stores:</strong></p>
+<ul>
+    <li>User details and authentication data</li>
+    <li>Payment records and transaction history</li>
+    <li>Complaints with status tracking</li>
+    <li>Booking data for facilities</li>
+    <li>Announcements and notifications</li>
+    <li>Society and flat information</li>
+</ul>
+
+<h4>External Services</h4>
+<ul>
+    <li>Payment gateway integration (Razorpay / Stripe) - In Progress</li>
+    <li>Deployment on Vercel / AWS / Render</li>
+    <li>Version control using GitHub</li>
+</ul>
+
+<p><strong>API Base URL:</strong> <code>http://localhost:3000/resiflow</code></p>
+
+<h3>4. DESIGN</h3>
+<p class="bold">Reg Number: 23BCE2159</p>
+
+<h4>UI Design</h4>
+<p>The user interface includes:</p>
+<ul>
+    <li>Login and registration pages</li>
+    <li>Admin dashboard with analytics</li>
+    <li>Resident dashboard</li>
+    <li>Maintenance payment page</li>
+    <li>Complaint submission and tracking page</li>
+    <li>Facility booking page</li>
+    <li>Announcement and notification panel</li>
+    <li>Report generation interface</li>
+</ul>
+
+<h4>Data Design</h4>
+<p>The MongoDB database consists of the following main collections:</p>
+
+<h5>1. User Schema</h5>
+<pre><code>const userSchema = new Schema({
+  societyId: { type: Schema.Types.ObjectId, ref: "Society" },
+  name: String,
+  email: String,
+  phone: String,
+  passwordHash: String,
+  role: { type: String, enum: ["ADMIN", "RESIDENT"] },
+  flatId: { type: Schema.Types.ObjectId, ref: "Flat" },
+  isActive: { type: Boolean, default: true }
+}, { timestamps: true });
+
+userSchema.index({ societyId: 1, email: 1 }, { unique: true });</code></pre>
+
+<h5>2. Society Schema</h5>
+<pre><code>const societySchema = new mongoose.Schema({
+  name: String,
+  address: String,
+  maintenanceRatePerSqFt: Number,
+  createdAt: { type: Date, default: Date.now }
+});</code></pre>
+
+<h5>3. Flat Schema</h5>
+<pre><code>const flatSchema = new Schema({
+  societyId: { type: Schema.Types.ObjectId, ref: "Society" },
+  block: String,
+  flatNumber: String,
+  areaSqFt: Number,
+  occupancyType: String
+});</code></pre>
+
+<h5>4. MaintenanceBill Schema</h5>
+<pre><code>const billSchema = new Schema({
+  societyId: { type: Schema.Types.ObjectId, ref: "Society" },
+  flatId: { type: Schema.Types.ObjectId, ref: "Flat" },
+  month: Number,
+  year: Number,
+  amount: Number,
+  dueDate: Date,
+  status: { type: String, default: "UNPAID" }
+});
+
+billSchema.index({ flatId: 1, month: 1, year: 1 }, { unique: true });</code></pre>
+
+<h5>5. Payment Schema</h5>
+<pre><code>const paymentSchema = new Schema({
+  societyId: Schema.Types.ObjectId,
+  userId: Schema.Types.ObjectId,
+  billId: Schema.Types.ObjectId,
+  amount: Number,
+  gateway: String,
+  transactionId: String,
+  status: String,
+  paidAt: Date
+});</code></pre>
+
+<h5>6. Complaint Schema</h5>
+<pre><code>const complaintSchema = new Schema({
+  societyId: Schema.Types.ObjectId,
+  userId: Schema.Types.ObjectId,
+  flatId: Schema.Types.ObjectId,
+  category: String,
+  description: String,
+  priority: String,
+  status: { type: String, default: "OPEN" },
+  resolvedAt: Date
+}, { timestamps: true });</code></pre>
+
+<h5>7. Booking Schema</h5>
+<pre><code>const bookingSchema = new Schema({
+  societyId: Schema.Types.ObjectId,
+  facilityId: Schema.Types.ObjectId,
+  userId: Schema.Types.ObjectId,
+  date: Date,
+  startTime: String,
+  endTime: String,
+  status: { type: String, default: "PENDING" }
+}, { timestamps: true });</code></pre>
+
+<h5>8. Facility Schema</h5>
+<pre><code>const facilitySchema = new Schema({
+  societyId: Schema.Types.ObjectId,
+  name: String,
+  capacity: Number,
+  isActive: Boolean
+});</code></pre>
+
+<h4>High Level Design</h4>
+<p>The high-level design includes independent modules:</p>
+<ol>
+    <li><strong>Authentication Module</strong> - User registration, login, JWT token generation</li>
+    <li><strong>Billing Management Module</strong> - Automated bill generation, payment tracking</li>
+    <li><strong>Complaint Management Module</strong> - Complaint submission, status updates</li>
+    <li><strong>Booking Management Module</strong> - Facility booking and approval</li>
+    <li><strong>Notification Module</strong> - Announcements and alerts</li>
+    <li><strong>Report Generation Module</strong> - Analytics and data export</li>
+    <li><strong>Dashboard Module</strong> - Real-time statistics and insights</li>
+</ol>
+
+<h3>5. IMPLEMENTATION</h3>
+<p class="bold">Reg Number: 23BCE2159</p>
+
+<h4>5.1 Server Configuration</h4>
+<p><strong>File:</strong> server.js</p>
+<pre><code>const app = require('./app');
+const connectDB = require('./db');
+const port = 3000;
+
+connectDB()
+  .then(() => {
+    app.listen(port, () => {
+      console.log(`Server running at http://localhost:${port}/resiflow`);
+    });
+  })
+  .catch((err) => {
+    console.error('Failed to connect to MongoDB:', err);
+    process.exit(1);
+  });</code></pre>
+
+<p><strong>File:</strong> app.js</p>
+<pre><code>const express = require("express");
+const cors = require("cors");
+const app = express();
+
+// Enable CORS
+app.use(cors());
+
+// Parse JSON bodies
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+app.get('/resiflow/', (req, res) => {
+    res.send("Resiflow - Society Management System");
+});
+
+// Route Configurations
+app.use("/resiflow/auth", require("./routes/auth.routes"));
+app.use("/resiflow/profile", require("./routes/profile.routes"));
+app.use("/resiflow/dashboard", require("./routes/dashboard.routes"));
+app.use("/resiflow/flats", require("./routes/flat.routes"));
+app.use("/resiflow/billing", require("./routes/billing.routes"));
+app.use("/resiflow/payments", require("./routes/payment.routes"));
+app.use("/resiflow/complaints", require("./routes/complaint.routes"));
+app.use("/resiflow/facilities", require("./routes/facility.routes"));
+app.use("/resiflow/bookings", require("./routes/booking.routes"));
+app.use("/resiflow/announcements", require("./routes/announcement.routes"));
+app.use("/resiflow/reports", require("./routes/report.routes"));
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+    console.error('Error:', err.message);
+    res.status(500).json({ error: err.message });
+});
+
+module.exports = app;</code></pre>
+
+<h4>5.2 Authentication Implementation</h4>
+<p><strong>File:</strong> routes/auth.routes.js</p>
+
+<h5>Society Registration with Admin</h5>
+<pre><code>const express = require("express");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const Society = require("../models/Society");
+
+const router = express.Router();
+
+// Register society + admin
+router.post("/register-society", async (req, res) => {
+  try {
+    const { societyName, email, password, name, phone } = req.body;
+
+    const society = await Society.create({ 
+      name: societyName,
+      maintenanceRatePerSqFt: 10
+    });
+
+    const hash = await bcrypt.hash(password, 10);
+
+    const admin = await User.create({
+      societyId: society._id,
+      name,
+      email,
+      phone,
+      passwordHash: hash,
+      role: "ADMIN"
+    });
+
+    res.json({ society, admin });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});</code></pre>
+
+<h5>User Login with JWT</h5>
+<pre><code>// Login
+router.post("/login", async (req, res) => {
+  try {
+    const user = await User.findOne({ email: req.body.email });
+    if (!user) return res.status(400).json({ msg: "Invalid credentials" });
+
+    const ok = await bcrypt.compare(req.body.password, user.passwordHash);
+    if (!ok) return res.status(400).json({ msg: "Invalid credentials" });
+
+    const token = jwt.sign(
+      { id: user._id, role: user.role, societyId: user.societyId },
+      process.env.JWT_SECRET
+    );
+
+    res.json({ token });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+module.exports = router;</code></pre>
+
+<h4>5.3 Maintenance Bill Generation</h4>
+<p><strong>File:</strong> routes/billing.routes.js</p>
+<pre><code>const express = require("express");
+const MaintenanceBill = require("../models/MaintenanceBill");
+const Flat = require("../models/Flat");
+const Society = require("../models/Society");
+const auth = require("../middleware/authMiddleware");
+const role = require("../middleware/roleMiddleware");
+
+const router = express.Router();
+
+// Generate bills manually (admin trigger)
+router.post("/generate", auth, role("ADMIN"), async (req, res) => {
+  try {
+    const { month, year } = req.body;
+
+    const flats = await Flat.find({ societyId: req.user.societyId });
+    const society = await Society.findById(req.user.societyId);
+
+    if (!society) {
+      return res.status(404).json({ error: 'Society not found' });
+    }
+
+    const bills = [];
+
+    for (let flat of flats) {
+      const amount = flat.areaSqFt * (society.maintenanceRatePerSqFt || 10);
+
+      const bill = await MaintenanceBill.create({
+        societyId: req.user.societyId,
+        flatId: flat._id,
+        month,
+        year,
+        amount,
+        dueDate: new Date(year, month, 10)
+      });
+
+      bills.push(bill);
+    }
+
+    res.json(bills);
+  } catch (error) {
+    console.error('Bill generation error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get my bills
+router.get("/my", auth, async (req, res) => {
+  try {
+    const bills = await MaintenanceBill.find({
+      societyId: req.user.societyId
+    });
+    res.json(bills);
+  } catch (error) {
+    console.error('Get bills error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+module.exports = router;</code></pre>
+
+<h4>5.4 Complaint Management</h4>
+<p><strong>File:</strong> routes/complaint.routes.js</p>
+<pre><code>const express = require("express");
+const Complaint = require("../models/Complaint");
+const auth = require("../middleware/authMiddleware");
+const role = require("../middleware/roleMiddleware");
+
+const router = express.Router();
+
+// Create complaint
+router.post("/", auth, async (req, res) => {
+  const complaint = await Complaint.create({
+    ...req.body,
+    societyId: req.user.societyId,
+    userId: req.user.id
+  });
+
+  res.json(complaint);
+});
+
+// List all complaints
+router.get("/", auth, async (req, res) => {
+  const complaints = await Complaint.find({
+    societyId: req.user.societyId
+  });
+
+  res.json(complaints);
+});
+
+// Update complaint status (admin only)
+router.patch("/:id/status", auth, role("ADMIN"), async (req, res) => {
+  const c = await Complaint.findById(req.params.id);
+  c.status = req.body.status;
+  if (req.body.status === "RESOLVED") c.resolvedAt = new Date();
+  await c.save();
+  res.json(c);
+});
+
+module.exports = router;</code></pre>
+
+<h4>5.5 Facility Booking System</h4>
+<p><strong>File:</strong> routes/booking.routes.js</p>
+<pre><code>const express = require("express");
+const Booking = require("../models/Booking");
+const auth = require("../middleware/authMiddleware");
+
+const router = express.Router();
+
+// Create booking with slot validation
+router.post("/", auth, async (req, res) => {
+  const exists = await Booking.findOne({
+    facilityId: req.body.facilityId,
+    date: req.body.date,
+    startTime: req.body.startTime,
+    status: "APPROVED"
+  });
+
+  if (exists) return res.status(400).json({ msg: "Slot taken" });
+
+  const booking = await Booking.create({
+    ...req.body,
+    societyId: req.user.societyId,
+    userId: req.user.id
+  });
+
+  res.json(booking);
+});
+
+// Approve booking
+router.patch("/:id/approve", auth, async (req, res) => {
+  const booking = await Booking.findById(req.params.id);
+  booking.status = "APPROVED";
+  await booking.save();
+  res.json(booking);
+});
+
+module.exports = router;</code></pre>
+
+<h4>5.6 Payment Processing</h4>
+<p><strong>File:</strong> routes/payment.routes.js</p>
+<pre><code>const express = require("express");
+const Payment = require("../models/Payment");
+const MaintenanceBill = require("../models/MaintenanceBill");
+const auth = require("../middleware/authMiddleware");
+
+const router = express.Router();
+
+// Payment initiation (currently dummy implementation)
+router.post("/pay/:billId", auth, async (req, res) => {
+  const bill = await MaintenanceBill.findById(req.params.billId);
+
+  if (!bill) return res.status(404).json({ msg: "Bill not found" });
+
+  // Dummy payment gateway simulation
+  const fakeTxnId = "TXN-" + Date.now();
+
+  const payment = await Payment.create({
+    societyId: req.user.societyId,
+    userId: req.user.id,
+    billId: bill._id,
+    amount: bill.amount,
+    gateway: "DUMMY",
+    transactionId: fakeTxnId,
+    status: "SUCCESS",
+    paidAt: new Date()
+  });
+
+  bill.status = "PAID";
+  await bill.save();
+
+  res.json({ msg: "Payment successful (dummy)", payment });
+});
+
+module.exports = router;</code></pre>
+
+<h4>5.7 Dashboard Analytics</h4>
+<p><strong>File:</strong> routes/dashboard.routes.js (Excerpt)</p>
+<pre><code>const express = require("express");
+const mongoose = require("mongoose");
+const User = require("../models/User");
+const MaintenanceBill = require("../models/MaintenanceBill");
+const Complaint = require("../models/Complaint");
+const Booking = require("../models/Booking");
+const Announcement = require("../models/Announcement");
+const authenticate = require("../middleware/authMiddleware");
+
+const router = express.Router();
+
+// Get dashboard data with analytics
+router.get("/", authenticate, async (req, res) => {
+  try {
+    const societyId = new mongoose.Types.ObjectId(req.user.societyId);
+
+    // Total Residents
+    const totalResidents = await User.countDocuments({ 
+      societyId, 
+      isActive: true 
+    });
+
+    // Maintenance Due (sum of unpaid bills)
+    const maintenanceDue = await MaintenanceBill.aggregate([
+      { $match: { societyId, status: "UNPAID" } },
+      { $group: { _id: null, total: { $sum: "$amount" } } }
+    ]);
+
+    // Open Complaints
+    const openComplaints = await Complaint.countDocuments({ 
+      societyId, 
+      status: "OPEN" 
+    });
+
+    // Today's Facility Bookings
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const facilityBookings = await Booking.countDocuments({
+      societyId,
+      date: { $gte: today, $lt: tomorrow },
+      status: { $in: ["PENDING", "APPROVED"] }
+    });
+
+    res.json({
+      stats: {
+        totalResidents,
+        maintenanceDue: maintenanceDue.length > 0 ? maintenanceDue[0].total : 0,
+        openComplaints,
+        facilityBookings
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+module.exports = router;</code></pre>
+
+<h4>5.8 Middleware Implementation</h4>
+<p><strong>File:</strong> middleware/authMiddleware.js</p>
+<pre><code>const jwt = require("jsonwebtoken");
+
+module.exports = function authenticate(req, res, next) {
+  const token = req.headers.authorization?.split(" ")[1];
+  if (!token) return res.status(401).json({ msg: "No token" });
+
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded;
+    next();
+  } catch (err) {
+    res.status(401).json({ msg: "Invalid token" });
+  }
+};</code></pre>
+
+<p><strong>File:</strong> middleware/roleMiddleware.js</p>
+<pre><code>module.exports = function role(requiredRole) {
+  return (req, res, next) => {
+    if (req.user.role !== requiredRole) {
+      return res.status(403).json({ msg: "Access denied" });
+    }
+    next();
+  };
+};</code></pre>
+
+<h3>6. PENDING WORK (Backend)</h3>
+<p class="bold">Reg Number: 23BCE2159</p>
+
+<h4>6.1 Payment Gateway Integration</h4>
+<ul>
+    <li><strong>Current Status:</strong> Dummy payment implementation</li>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Integrate Razorpay/Stripe payment SDK</li>
+            <li>Implement webhook handlers for payment confirmation</li>
+            <li>Add payment failure and retry logic</li>
+            <li>Implement refund functionality</li>
+            <li>Add payment receipt generation</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.2 Advanced Notification System</h4>
+<ul>
+    <li><strong>Current Status:</strong> Basic announcement model exists</li>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Email notification integration (NodeMailer/SendGrid)</li>
+            <li>SMS notification service (Twilio)</li>
+            <li>Real-time push notifications (Socket.IO or Firebase)</li>
+            <li>Notification preferences management</li>
+            <li>Template-based notifications</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.3 Enhanced Analytics & Reporting</h4>
+<ul>
+    <li><strong>Current Status:</strong> Basic dashboard statistics</li>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Monthly financial reports generation (PDF)</li>
+            <li>Complaint trend analysis</li>
+            <li>Payment collection reports</li>
+            <li>Occupancy rate tracking</li>
+            <li>Export functionality (CSV/Excel)</li>
+            <li>Graphical data visualization support</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.4 Document Management</h4>
+<ul>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>File upload system for complaints (images/documents)</li>
+            <li>Society document storage (bylaws, notices)</li>
+            <li>Announcement attachments</li>
+            <li>Cloud storage integration (AWS S3/Cloudinary)</li>
+            <li>Document versioning</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.5 Advanced Security Features</h4>
+<ul>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Rate limiting for API endpoints</li>
+            <li>Input validation and sanitization</li>
+            <li>XSS and SQL injection protection</li>
+            <li>Password reset functionality via email</li>
+            <li>Two-factor authentication (2FA)</li>
+            <li>Session management and token refresh</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.6 Testing & Quality Assurance</h4>
+<ul>
+    <li><strong>Current Status:</strong> Basic test structure exists</li>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Comprehensive unit tests for all routes</li>
+            <li>Integration tests for workflows</li>
+            <li>API documentation (Swagger/OpenAPI)</li>
+            <li>Load testing and performance optimization</li>
+            <li>Error logging system (Winston/Morgan)</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.7 Additional Features</h4>
+<p><strong>Visitor Management System</strong></p>
+<ul>
+    <li>Visitor registration and approval</li>
+    <li>QR code-based entry passes</li>
+    <li>Visitor history tracking</li>
+</ul>
+
+<p><strong>Emergency Alert System</strong></p>
+<ul>
+    <li>Broadcast emergency messages</li>
+    <li>SOS functionality</li>
+    <li>Emergency contact management</li>
+</ul>
+
+<p><strong>Vendor Management</strong></p>
+<ul>
+    <li>Register service vendors</li>
+    <li>Track vendor performance</li>
+    <li>Vendor appointment scheduling</li>
+</ul>
+
+<p><strong>Vehicle Management</strong></p>
+<ul>
+    <li>Register resident vehicles</li>
+    <li>Parking slot allocation</li>
+    <li>Visitor vehicle tracking</li>
+</ul>
+
+<h4>6.8 Deployment & DevOps</h4>
+<ul>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Production database setup (MongoDB Atlas)</li>
+            <li>Environment configuration management</li>
+            <li>CI/CD pipeline setup (GitHub Actions)</li>
+            <li>Docker containerization</li>
+            <li>Cloud deployment (AWS/Heroku/Render)</li>
+            <li>SSL certificate setup</li>
+            <li>Domain configuration</li>
+            <li>Monitoring and logging (PM2, Datadog)</li>
+            <li>Backup and disaster recovery setup</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.9 Performance Optimization</h4>
+<ul>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Database indexing optimization</li>
+            <li>Query optimization for large datasets</li>
+            <li>Implement caching (Redis)</li>
+            <li>API response compression</li>
+            <li>Pagination for large result sets</li>
+            <li>Database connection pooling</li>
+        </ul>
+    </li>
+</ul>
+
+<h4>6.10 Mobile API Enhancements</h4>
+<ul>
+    <li><strong>Required Work:</strong>
+        <ul>
+            <li>Mobile-optimized endpoints</li>
+            <li>Image compression and optimization</li>
+            <li>Offline mode support APIs</li>
+            <li>Push notification infrastructure</li>
+        </ul>
+    </li>
+</ul>
+
+<h3>7. TESTING</h3>
+<p><strong>Test File:</strong> tests/api.test.js</p>
+
+<p>The project includes basic API testing infrastructure using Jest and Supertest. Tests cover:</p>
+<ul>
+    <li>Authentication endpoints</li>
+    <li>Bill generation</li>
+    <li>Complaint management</li>
+    <li>Booking system</li>
+    <li>Dashboard analytics</li>
+</ul>
+
+<p><strong>Test Execution:</strong></p>
+<pre><code>npm test                    # Run tests
+npm run test-display        # Verbose output
+npm run test-remote         # Test against remote server</code></pre>
+
+<h3>8. CONCLUSION</h3>
+<p>The Society Management System successfully provides a comprehensive digital solution for residential community management. The backend implementation demonstrates:</p>
+
+<ul>
+    <li><strong>Scalable architecture</strong> using Node.js and MongoDB</li>
+    <li><strong>Secure authentication</strong> with JWT and bcrypt</li>
+    <li><strong>Role-based access control</strong> for different user types</li>
+    <li><strong>Automated billing</strong> based on flat area</li>
+    <li><strong>Real-time analytics</strong> for administrative insights</li>
+    <li><strong>RESTful API design</strong> for easy frontend integration</li>
+</ul>
+
+<p>The modular structure allows for easy feature additions and maintenance. The pending work identified above will enhance the system's capabilities and make it production-ready with enterprise-grade features.</p>
+
+<h2>REFERENCES</h2>
+
+<ol>
+    <li>S. Gavhane, R. Vatharkar, S. Sonar, and P. Patil, "Study of Implementation of Society Management System," <em>International Journal of Computer Applications</em>, vol. 132, no. 1, pp. 34–36, Dec. 2015.</li>
+    
+    <li>K. Patadia, K. Manjrekar, T. Zope, and P. Patil, "Web Portal: Housing Society Management System," <em>International Journal of Engineering Research and Applications (IJERA)</em>, vol. 4, no. 2, pp. 547–551, Feb. 2014.</li>
+    
+    <li>H. Bolake, A. Dange, H. Bade, V. Patil, and U. Gaikwad, "Digitalizing Residential Society Management System," <em>International Journal of Creative Research Thoughts (IJCRT)</em>, vol. 13, no. 4, Apr. 2025.</li>
+    
+    <li>R. Singh and D. S. Som, "Smart Society Management System," <em>International Journal of Innovative Research in Technology (IJIRT)</em>, vol. 11, no. 12, 2018.</li>
+    
+    <li>A. Chaudhari et al., "Society Management System using Web Technologies," <em>International Journal for Research in Applied Science & Engineering Technology (IJRASET)</em>, vol. 9, no. 2, pp. 548–553, Feb. 2021.</li>
+    
+    <li>"Express.js Documentation," Express, [Online]. Available: https://expressjs.com/</li>
+    
+    <li>"MongoDB Documentation," MongoDB Inc., [Online]. Available: https://docs.mongodb.com/</li>
+    
+    <li>"JSON Web Tokens Introduction," JWT.io, [Online]. Available: https://jwt.io/introduction</li>
+</ol>
+
+<br><br>
+<p class="center bold">END OF REPORT</p>
+
+</body>
+</html>

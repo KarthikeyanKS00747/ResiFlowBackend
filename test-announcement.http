@@ -1,0 +1,38 @@
+### Create Announcement Test
+POST http://localhost:3000/resiflow/announcements
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "title": "Community Meeting - March 2026",
+  "message": "Dear residents, there will be a community meeting on Saturday, March 1st at 5 PM in the clubhouse. We will discuss upcoming maintenance work and society improvements. Your presence is highly appreciated.",
+  "expiryDate": "2026-03-17T23:59:59Z"
+}
+
+### Get All Announcements
+GET http://localhost:3000/resiflow/announcements
+Authorization: Bearer YOUR_TOKEN_HERE
+
+### Alternative Examples
+
+### Water Supply Notice
+POST http://localhost:3000/resiflow/announcements
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "title": "Water Supply Interruption",
+  "message": "Water supply will be interrupted on February 20th from 10 AM to 2 PM due to maintenance work on the main pipeline.",
+  "expiryDate": "2026-02-21T00:00:00Z"
+}
+
+### Festival Celebration
+POST http://localhost:3000/resiflow/announcements
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "title": "Holi Celebration 2026",
+  "message": "Join us for Holi celebrations on March 14th at the society garden. Colors and snacks will be provided. Family event from 4 PM to 7 PM.",
+  "expiryDate": "2026-03-15T00:00:00Z"
+}

@@ -9,7 +9,7 @@ const router = express.Router();
 // Register society + admin
 router.post("/register-society", async (req, res) => {
   try {
-    const { societyName, email, password, name } = req.body;
+    const { societyName, email, password, name, phone } = req.body;
 
     const society = await Society.create({ 
       name: societyName,
@@ -22,6 +22,7 @@ router.post("/register-society", async (req, res) => {
       societyId: society._id,
       name,
       email,
+      phone,
       passwordHash: hash,
       role: "ADMIN"
     });

@@ -1,0 +1,158 @@
+### Variables
+@baseUrl = http://localhost:3000/resiflow
+@token = 
+@societyId = 
+@userId = 
+@flatId = 
+@facilityId = 
+@billId = 
+@bookingId = 
+@complaintId = 
+
+### 1. Register Society (Creates Society + Admin User)
+POST {{baseUrl}}/auth/register-society
+Content-Type: application/json
+
+{
+  "societyName": "Green Valley Apartments",
+  "email": "admin@greenvalley.com",
+  "password": "admin123",
+  "name": "John Doe",
+  "phone": "1234567890"
+}
+
+### 2. Login as Admin (Get Token)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@greenvalley.com",
+  "password": "admin123"
+}
+
+### 3. Create Flat (Requires Admin Token)
+POST {{baseUrl}}/flats
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "block": "A",
+  "flatNumber": "101",
+  "areaSqFt": 1200,
+  "occupancyType": "Owner"
+}
+
+### 4. Create Another Flat
+POST {{baseUrl}}/flats
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "block": "A",
+  "flatNumber": "102",
+  "areaSqFt": 1500,
+  "occupancyType": "Tenant"
+}
+
+### 5. Create Facility (Requires Admin Token)
+POST {{baseUrl}}/facilities
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Swimming Pool",
+  "capacity": 20
+}
+
+### 6. Create Another Facility
+POST {{baseUrl}}/facilities
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Gym",
+  "capacity": 15
+}
+
+### 7. Create Announcement (Requires Admin Token)
+POST {{baseUrl}}/announcements
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "title": "Society Meeting",
+  "message": "General body meeting scheduled for next Sunday at 10 AM",
+  "expiryDate": "2026-03-15"
+}
+
+### 8. Generate Maintenance Bill (Requires Admin Token)
+POST {{baseUrl}}/billing/generate
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "month": 2,
+  "year": 2026
+}
+
+### 9. Create Booking (Requires User Token)
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "facilityId": "{{facilityId}}",
+  "date": "2026-02-25",
+  "startTime": "10:00",
+  "endTime": "12:00"
+}
+
+### 10. Create Complaint (Requires User Token)
+POST {{baseUrl}}/complaints
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "category": "Maintenance",
+  "description": "Water leakage in bathroom",
+  "priority": "HIGH"
+}
+
+### 11. Make Payment (Requires User Token)
+POST {{baseUrl}}/payments/pay/{{billId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "amount": 12000,
+  "gateway": "Razorpay",
+  "transactionId": "TXN123456789"
+}
+
+### Get All Societies (To verify)
+GET {{baseUrl}}/dashboard/stats
+Authorization: Bearer {{token}}
+
+### Get All Flats
+GET {{baseUrl}}/flats
+Authorization: Bearer {{token}}
+
+### Get All Facilities
+GET {{baseUrl}}/facilities
+Authorization: Bearer {{token}}
+
+### Get All Announcements
+GET {{baseUrl}}/announcements
+Authorization: Bearer {{token}}
+
+### Get All Bills
+GET {{baseUrl}}/billing
+Authorization: Bearer {{token}}
+
+### Get All Complaints
+GET {{baseUrl}}/complaints
+Authorization: Bearer {{token}}
+
+### Get All Bookings
+GET {{baseUrl}}/bookings
+Authorization: Bearer {{token}}

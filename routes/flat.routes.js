@@ -49,6 +49,65 @@ router.get("/", auth, async (req, res) => {
   }
 });
 
+// List residents directory with search + status filter (admin)
+// GET /resiflow/flats/residents?status=active|inactive|all&search=...
+router.get("/residents", auth, role("ADMIN"), async (req, res) => {
+  try {
+    const { status, search } = req.query;
+
+    const userQuery = {
+      societyId: req.user.societyId,
+      role: "RESIDENT"
+    };
+
+    if (status === "active")   userQuery.isActive = true;
+    if (status === "inactive") userQuery.isActive = false;
+
+    const residents = await User.find(userQuery)
+      .populate("flatId", "block flatNumber areaSqFt occupancyType")
+      .select("-passwordHash")
+      .sort({ createdAt: -1 });
+
+    // Apply search filter in-memory (covers flat fields after populate)
+    let result = residents;
+    if (search && search.trim()) {
+      const q = search.trim().toLowerCase();
+      result = residents.filter(r => {
+        const flatStr = r.flatId
+          ? `${r.flatId.block}-${r.flatId.flatNumber}`.toLowerCase()
+          : "";
+        return (
+          r.name?.toLowerCase().includes(q) ||
+          r.email?.toLowerCase().includes(q) ||
+          r.phone?.toLowerCase().includes(q) ||
+          flatStr.includes(q)
+        );
+      });
+    }
+
+    res.json(result.map(r => ({
+      id: r._id,
+      name: r.name,
+      email: r.email,
+      phone: r.phone || null,
+      isActive: r.isActive,
+      flat: r.flatId
+        ? {
+            id: r.flatId._id,
+            label: `${r.flatId.block}-${r.flatId.flatNumber}`,
+            block: r.flatId.block,
+            flatNumber: r.flatId.flatNumber,
+            areaSqFt: r.flatId.areaSqFt || null,
+            occupancyType: r.flatId.occupancyType || null
+          }
+        : null,
+      createdAt: r.createdAt
+    })));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // List residents who have no flat assigned (admin)
 // GET /resiflow/flats/unassigned-residents
 router.get("/unassigned-residents", auth, role("ADMIN"), async (req, res) => {
@@ -90,15 +149,16 @@ router.patch("/:flatId/assign", auth, role("ADMIN"), async (req, res) => {
     }
 
     // Free previous flat if the resident was already assigned somewhere else
-    const previousFlatId = resident.flatId;
+    const previousFlatId = resident.flatId || null;
     resident.flatId = flat._id;
+    resident.isActive = true;
     await resident.save();
 
     res.json({
-      msg: "Flat assigned successfully.",
+      msg: `Flat assigned and account activated for ${resident.name}.`,
       resident: { id: resident._id, name: resident.name },
       flat: { id: flat._id, block: flat.block, flatNumber: flat.flatNumber },
-      previousFlatId: previousFlatId || null
+      previousFlatId
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -116,13 +176,58 @@ router.patch("/:flatId/unassign", auth, role("ADMIN"), async (req, res) => {
     if (!resident) return res.status(404).json({ msg: "No resident is currently assigned to this flat." });
 
     resident.flatId = undefined;
+    resident.isActive = false;
     await resident.save();
 
     res.json({
-      msg: "Flat unassigned successfully.",
+      msg: `${resident.name} unassigned from flat and account deactivated.`,
       resident: { id: resident._id, name: resident.name },
       flat: { id: flat._id, block: flat.block, flatNumber: flat.flatNumber }
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Edit flat details (admin)
+// PUT /resiflow/flats/:flatId
+router.put("/:flatId", auth, role("ADMIN"), async (req, res) => {
+  try {
+    const { block, flatNumber, areaSqFt, area, occupancyType } = req.body;
+
+    const flat = await Flat.findOne({ _id: req.params.flatId, societyId: req.user.societyId });
+    if (!flat) return res.status(404).json({ msg: "Flat not found." });
+
+    if (block !== undefined) flat.block = block;
+    if (flatNumber !== undefined) flat.flatNumber = flatNumber;
+    if (occupancyType !== undefined) flat.occupancyType = occupancyType;
+    // Accept both field names from frontend
+    const incomingArea = areaSqFt ?? area;
+    if (incomingArea !== undefined) flat.areaSqFt = incomingArea;
+
+    await flat.save();
+    res.json(flat);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete flat (admin) — blocked if a resident is currently assigned
+// DELETE /resiflow/flats/:flatId
+router.delete("/:flatId", auth, role("ADMIN"), async (req, res) => {
+  try {
+    const flat = await Flat.findOne({ _id: req.params.flatId, societyId: req.user.societyId });
+    if (!flat) return res.status(404).json({ msg: "Flat not found." });
+
+    const occupant = await User.findOne({ flatId: flat._id }).select("name email");
+    if (occupant) {
+      return res.status(409).json({
+        msg: `Cannot delete: ${occupant.name} (${occupant.email}) is currently assigned to this flat. Unassign them first.`
+      });
+    }
+
+    await flat.deleteOne();
+    res.json({ msg: "Flat deleted successfully." });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

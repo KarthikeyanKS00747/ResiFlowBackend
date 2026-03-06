@@ -108,14 +108,15 @@ router.post("/applications/:id/accept", auth, role("ADMIN"), async (req, res) =>
       return res.status(410).json({ msg: "Application has expired and has been removed." });
     }
 
-    // Create the resident User
+    // Create the resident User — inactive until flat is assigned
     const user = await User.create({
       societyId: application.societyId,
       name: application.name,
       email: application.email,
       phone: application.phone,
       passwordHash: application.passwordHash,
-      role: "RESIDENT"
+      role: "RESIDENT",
+      isActive: false
     });
 
     // Mark accepted and unset expiresAt so TTL won't delete this record
@@ -123,7 +124,7 @@ router.post("/applications/:id/accept", auth, role("ADMIN"), async (req, res) =>
     application.expiresAt = undefined;
     await application.save();
 
-    res.json({ msg: "Application accepted. Resident account created.", userId: user._id });
+    res.json({ msg: "Application accepted. Resident account created. Assign a flat to activate the account.", userId: user._id });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(409).json({ msg: "An account for this email already exists in this society." });
@@ -165,6 +166,18 @@ router.post("/register-society", async (req, res) => {
   try {
     const { societyName, email, password, name, phone } = req.body;
 
+    if (!societyName || !email || !password || !name) {
+      return res.status(400).json({ msg: "societyName, name, email and password are required." });
+    }
+
+    // Prevent duplicate societies (case-insensitive)
+    const existingSociety = await Society.findOne({
+      name: { $regex: new RegExp(`^${societyName.trim()}$`, "i") }
+    });
+    if (existingSociety) {
+      return res.status(409).json({ msg: `A society named "${societyName}" already exists.` });
+    }
+
     const society = await Society.create({ 
       name: societyName,
       maintenanceRatePerSqFt: 10
@@ -178,7 +191,8 @@ router.post("/register-society", async (req, res) => {
       email,
       phone,
       passwordHash: hash,
-      role: "ADMIN"
+      role: "ADMIN",
+      isActive: true
     });
 
     res.json({ society, admin });

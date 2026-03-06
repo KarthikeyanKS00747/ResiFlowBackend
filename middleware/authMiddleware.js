@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const TokenBlacklist = require("../models/TokenBlacklist");
+const User = require("../models/User");
 
 module.exports = async (req, res, next) => {
   try {
@@ -10,6 +11,12 @@ module.exports = async (req, res, next) => {
 
     const isBlacklisted = await TokenBlacklist.exists({ token });
     if (isBlacklisted) return res.status(401).json({ msg: "Token has been invalidated. Please log in again." });
+
+    const user = await User.findById(decoded.id).select("isActive");
+    if (!user) return res.status(401).json({ msg: "User no longer exists." });
+    if (!user.isActive) {
+      return res.status(403).json({ msg: "Account not yet activated. Please wait for a flat to be assigned by the admin." });
+    }
 
     req.user = decoded;
     req.token = token;

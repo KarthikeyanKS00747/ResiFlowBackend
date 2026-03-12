@@ -31,11 +31,11 @@ router.get("/", auth, async (req, res) => {
       societyId: req.user.societyId,
       role: "RESIDENT",
       flatId: { $in: flats.map(f => f._id) }
-    }).select("name email flatId");
+    }).select("name email phone flatId");
 
     const occupantMap = {};
     for (const r of residents) {
-      occupantMap[r.flatId.toString()] = { id: r._id, name: r.name, email: r.email };
+      occupantMap[r.flatId.toString()] = { id: r._id, name: r.name, email: r.email, phone: r.phone || null };
     }
 
     const result = flats.map(f => ({

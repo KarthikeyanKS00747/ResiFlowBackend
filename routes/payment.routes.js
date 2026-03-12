@@ -1,34 +1,151 @@
 const express = require("express");
+const Razorpay = require("razorpay");
 const Payment = require("../models/Payment");
 const MaintenanceBill = require("../models/MaintenanceBill");
 const auth = require("../middleware/authMiddleware");
+const role = require("../middleware/roleMiddleware");
+const verifyRazorpaySignature = require("../utils/verifyRazorpay");
 
 const router = express.Router();
 
-// Fake payment initiation
-router.post("/pay/:billId", auth, async (req, res) => {
-  const bill = await MaintenanceBill.findById(req.params.billId);
+// Lazily initialise Razorpay so the server still boots even if keys are missing
+let razorpay;
+function getRazorpay() {
+  if (!razorpay) {
+    razorpay = new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET
+    });
+  }
+  return razorpay;
+}
 
-  if (!bill) return res.status(404).json({ msg: "Bill not found" });
+// ─── GET /resiflow/payments — admin sees all, resident sees own ──────────────
+router.get("/", auth, async (req, res) => {
+  try {
+    const query = { societyId: req.user.societyId };
+    if (req.user.role === "RESIDENT") query.userId = req.user.id;
 
-  // pretend gateway
-  const fakeTxnId = "TXN-" + Date.now();
+    const payments = await Payment.find(query)
+      .populate("userId", "name email")
+      .populate("billId", "month year amount status flatId")
+      .sort({ createdAt: -1 });
 
-  const payment = await Payment.create({
-    societyId: req.user.societyId,
-    userId: req.user.id,
-    billId: bill._id,
-    amount: bill.amount,
-    gateway: "DUMMY",
-    transactionId: fakeTxnId,
-    status: "SUCCESS",
-    paidAt: new Date()
-  });
+    res.json(payments);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
-  bill.status = "PAID";
-  await bill.save();
+// ─── GET /resiflow/payments/key — frontend needs the public key ──────────────
+router.get("/key", auth, (req, res) => {
+  res.json({ key: process.env.RAZORPAY_KEY_ID });
+});
 
-  res.json({ msg: "Payment successful (dummy)", payment });
+// ─── POST /resiflow/payments/create-order/:billId ────────────────────────────
+//  Step 1: Backend creates a Razorpay order and stores a CREATED payment record
+router.post("/create-order/:billId", auth, async (req, res) => {
+  try {
+    const bill = await MaintenanceBill.findById(req.params.billId);
+    if (!bill) return res.status(404).json({ msg: "Bill not found." });
+    if (bill.status === "PAID") return res.status(400).json({ msg: "Bill is already paid." });
+
+    // Prevent duplicate — if a CREATED payment already exists for this bill, reuse it
+    let payment = await Payment.findOne({
+      billId: bill._id,
+      userId: req.user.id,
+      status: "CREATED"
+    });
+
+    if (payment) {
+      // Return the existing order so frontend can retry checkout
+      return res.json({
+        orderId: payment.razorpayOrderId,
+        amount: payment.amount * 100,   // paise
+        currency: payment.currency,
+        paymentId: payment._id
+      });
+    }
+
+    // Create Razorpay order (amount in paise)
+    // receipt max 40 chars: "r_" (2) + last 16 of billId (16) + "_" (1) + last 10 of timestamp (10) = 29
+    const receipt = `r_${bill._id.toString().slice(-16)}_${Date.now().toString().slice(-10)}`;
+    const order = await getRazorpay().orders.create({
+      amount: bill.amount * 100,
+      currency: "INR",
+      receipt
+    });
+
+    // Store payment record as CREATED
+    payment = await Payment.create({
+      societyId: req.user.societyId,
+      userId: req.user.id,
+      billId: bill._id,
+      amount: bill.amount,
+      currency: "INR",
+      gateway: "RAZORPAY",
+      razorpayOrderId: order.id,
+      receipt,
+      status: "CREATED"
+    });
+
+    res.json({
+      orderId: order.id,
+      amount: order.amount,         // paise
+      currency: order.currency,
+      paymentId: payment._id
+    });
+  } catch (err) {
+    console.error("create-order error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── POST /resiflow/payments/verify ──────────────────────────────────────────
+//  Step 2: After Razorpay checkout, frontend sends the response here for verification
+router.post("/verify", auth, async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ msg: "Missing payment verification fields." });
+    }
+
+    // Verify signature
+    const isValid = verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+    if (!isValid) {
+      // Mark payment as FAILED
+      await Payment.findOneAndUpdate(
+        { razorpayOrderId: razorpay_order_id, userId: req.user.id },
+        { status: "FAILED" }
+      );
+      return res.status(400).json({ success: false, msg: "Payment verification failed. Signature mismatch." });
+    }
+
+    // Find and update payment record
+    const payment = await Payment.findOne({
+      razorpayOrderId: razorpay_order_id,
+      userId: req.user.id
+    });
+
+    if (!payment) return res.status(404).json({ msg: "Payment record not found." });
+    if (payment.status === "SUCCESS") return res.json({ success: true, msg: "Payment already verified.", payment });
+
+    payment.razorpayPaymentId = razorpay_payment_id;
+    payment.razorpaySignature = razorpay_signature;
+    payment.status = "SUCCESS";
+    await payment.save();
+
+    // Mark the bill as PAID
+    if (payment.billId) {
+      await MaintenanceBill.findByIdAndUpdate(payment.billId, { status: "PAID" });
+    }
+
+    res.json({ success: true, msg: "Payment verified and bill marked as paid.", payment });
+  } catch (err) {
+    console.error("verify error:", err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;

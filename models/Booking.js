@@ -2,9 +2,9 @@
 const { Schema, model } = require("mongoose");
 
 const bookingSchema = new Schema({
-  societyId: Schema.Types.ObjectId,
-  facilityId: Schema.Types.ObjectId,
-  userId: Schema.Types.ObjectId,
+  societyId: { type: Schema.Types.ObjectId, ref: "Society" },
+  facilityId: { type: Schema.Types.ObjectId, ref: "Facility" },
+  userId: { type: Schema.Types.ObjectId, ref: "User" },
   date: Date,
   startTime: String,
   endTime: String,

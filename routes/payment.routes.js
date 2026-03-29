@@ -2,22 +2,25 @@ const express = require("express");
 const Razorpay = require("razorpay");
 const Payment = require("../models/Payment");
 const MaintenanceBill = require("../models/MaintenanceBill");
+const Society = require("../models/Society");
 const auth = require("../middleware/authMiddleware");
 const role = require("../middleware/roleMiddleware");
 const verifyRazorpaySignature = require("../utils/verifyRazorpay");
 
 const router = express.Router();
 
-// Lazily initialise Razorpay so the server still boots even if keys are missing
-let razorpay;
-function getRazorpay() {
-  if (!razorpay) {
-    razorpay = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET
-    });
+// Helper to get Razorpay instance for a specific society
+async function getRazorpayForSociety(societyId) {
+  const society = await Society.findById(societyId);
+  if (!society) throw new Error("Society not found");
+  if (!society.razorpayKeyId || !society.razorpayKeySecret) {
+    throw new Error("Razorpay credentials not configured for this society");
   }
-  return razorpay;
+
+  return new Razorpay({
+    key_id: society.razorpayKeyId,
+    key_secret: society.razorpayKeySecret
+  });
 }
 
 // ─── GET /resiflow/payments — admin sees all, resident sees own ──────────────
@@ -38,8 +41,16 @@ router.get("/", auth, async (req, res) => {
 });
 
 // ─── GET /resiflow/payments/key — frontend needs the public key ──────────────
-router.get("/key", auth, (req, res) => {
-  res.json({ key: process.env.RAZORPAY_KEY_ID });
+router.get("/key", auth, async (req, res) => {
+  try {
+    const society = await Society.findById(req.user.societyId);
+    if (!society || !society.razorpayKeyId) {
+      return res.status(400).json({ msg: "Razorpay credentials not configured for this society." });
+    }
+    res.json({ key: society.razorpayKeyId });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ─── POST /resiflow/payments/create-order/:billId ────────────────────────────
@@ -67,10 +78,13 @@ router.post("/create-order/:billId", auth, async (req, res) => {
       });
     }
 
+    // Get society-specific Razorpay instance
+    const razorpay = await getRazorpayForSociety(req.user.societyId);
+
     // Create Razorpay order (amount in paise)
     // receipt max 40 chars: "r_" (2) + last 16 of billId (16) + "_" (1) + last 10 of timestamp (10) = 29
     const receipt = `r_${bill._id.toString().slice(-16)}_${Date.now().toString().slice(-10)}`;
-    const order = await getRazorpay().orders.create({
+    const order = await razorpay.orders.create({
       amount: bill.amount * 100,
       currency: "INR",
       receipt
@@ -111,8 +125,20 @@ router.post("/verify", auth, async (req, res) => {
       return res.status(400).json({ msg: "Missing payment verification fields." });
     }
 
-    // Verify signature
-    const isValid = verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+    // Get society's Razorpay key secret for verification
+    const society = await Society.findById(req.user.societyId);
+    if (!society || !society.razorpayKeySecret) {
+      return res.status(400).json({ msg: "Razorpay credentials not configured for this society." });
+    }
+
+    // Verify signature with society-specific secret
+    const isValid = verifyRazorpaySignature(
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      society.razorpayKeySecret
+    );
+
     if (!isValid) {
       // Mark payment as FAILED
       await Payment.findOneAndUpdate(

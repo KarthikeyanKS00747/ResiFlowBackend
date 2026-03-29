@@ -5,13 +5,14 @@ const crypto = require("crypto");
  * @param {string} orderId    - razorpay_order_id
  * @param {string} paymentId  - razorpay_payment_id
  * @param {string} signature  - razorpay_signature
+ * @param {string} keySecret  - razorpay_key_secret for the society
  * @returns {boolean}
  */
-function verifyRazorpaySignature(orderId, paymentId, signature) {
+function verifyRazorpaySignature(orderId, paymentId, signature, keySecret) {
   const body = orderId + "|" + paymentId;
 
   const expectedSignature = crypto
-    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+    .createHmac("sha256", keySecret)
     .update(body)
     .digest("hex");
 

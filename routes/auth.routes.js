@@ -164,10 +164,28 @@ router.post("/applications/:id/reject", auth, role("ADMIN"), async (req, res) =>
 // POST /resiflow/auth/register-society
 router.post("/register-society", async (req, res) => {
   try {
-    const { societyName, email, password, name, phone } = req.body;
+    const { societyName, email, password, name, phone, razorpayKeyId, razorpayKeySecret } = req.body;
 
     if (!societyName || !email || !password || !name) {
       return res.status(400).json({ msg: "societyName, name, email and password are required." });
+    }
+
+    if (!razorpayKeyId || !razorpayKeySecret) {
+      return res.status(400).json({ msg: "razorpayKeyId and razorpayKeySecret are required." });
+    }
+
+    // Validate Razorpay credentials before creating society
+    try {
+      const Razorpay = require("razorpay");
+      const testRazorpay = new Razorpay({
+        key_id: razorpayKeyId,
+        key_secret: razorpayKeySecret
+      });
+
+      // Test credentials by fetching payment methods (lightweight API call)
+      await testRazorpay.paymentLink.all({ count: 1 });
+    } catch (razorpayError) {
+      return res.status(400).json({ msg: "Invalid Razorpay credentials. Please verify your Key ID and Key Secret from Razorpay dashboard." });
     }
 
     // Prevent duplicate societies (case-insensitive)
@@ -178,9 +196,11 @@ router.post("/register-society", async (req, res) => {
       return res.status(409).json({ msg: `A society named "${societyName}" already exists.` });
     }
 
-    const society = await Society.create({ 
+    const society = await Society.create({
       name: societyName,
-      maintenanceRatePerSqFt: 10
+      maintenanceRatePerSqFt: 10,
+      razorpayKeyId,
+      razorpayKeySecret
     });
 
     const hash = await bcrypt.hash(password, 10);

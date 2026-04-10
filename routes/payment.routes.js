@@ -6,6 +6,8 @@ const Society = require("../models/Society");
 const auth = require("../middleware/authMiddleware");
 const role = require("../middleware/roleMiddleware");
 const verifyRazorpaySignature = require("../utils/verifyRazorpay");
+const { isValidObjectId } = require("../middleware/validate");
+const { decrypt } = require("../utils/encrypt");
 
 const router = express.Router();
 
@@ -19,7 +21,7 @@ async function getRazorpayForSociety(societyId) {
 
   return new Razorpay({
     key_id: society.razorpayKeyId,
-    key_secret: society.razorpayKeySecret
+    key_secret: decrypt(society.razorpayKeySecret), // decrypt before use
   });
 }
 
@@ -57,6 +59,10 @@ router.get("/key", auth, async (req, res) => {
 //  Step 1: Backend creates a Razorpay order and stores a CREATED payment record
 router.post("/create-order/:billId", auth, async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.billId)) {
+      return res.status(400).json({ msg: "Invalid bill ID." });
+    }
+
     const bill = await MaintenanceBill.findById(req.params.billId);
     if (!bill) return res.status(404).json({ msg: "Bill not found." });
     if (bill.status === "PAID") return res.status(400).json({ msg: "Bill is already paid." });
@@ -131,12 +137,12 @@ router.post("/verify", auth, async (req, res) => {
       return res.status(400).json({ msg: "Razorpay credentials not configured for this society." });
     }
 
-    // Verify signature with society-specific secret
+    // Verify signature with society-specific secret (decrypt before use)
     const isValid = verifyRazorpaySignature(
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
-      society.razorpayKeySecret
+      decrypt(society.razorpayKeySecret)
     );
 
     if (!isValid) {

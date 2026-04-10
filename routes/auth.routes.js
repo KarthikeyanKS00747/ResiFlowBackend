@@ -7,17 +7,18 @@ const ResidentApplication = require("../models/ResidentApplication");
 const TokenBlacklist = require("../models/TokenBlacklist");
 const auth = require("../middleware/authMiddleware");
 const role = require("../middleware/roleMiddleware");
+const { isValidEmail, isStrongPassword, isValidPhone } = require("../middleware/validate");
+const { encrypt } = require("../utils/encrypt");
 
 const router = express.Router();
 
-// ─── Logout (shared for ADMIN and RESIDENT) ─────────────────────────────────
-// POST /resiflow/auth/logout
+// ─── Logout ──────────────────────────────────────────────────────────────────
 router.post("/logout", auth, async (req, res) => {
   try {
     // req.token and req.user.exp are set by authMiddleware
     await TokenBlacklist.create({
       token: req.token,
-      expiresAt: new Date(req.user.exp * 1000) // JWT exp is in seconds
+      expiresAt: new Date(req.user.exp * 1000),
     });
     res.json({ msg: "Logged out successfully." });
   } catch (err) {
@@ -35,8 +36,21 @@ router.post("/logout", auth, async (req, res) => {
 router.post("/resident-apply", async (req, res) => {
   try {
     const { societyName, name, email, phone, password } = req.body;
+
     if (!societyName || !name || !email || !password) {
       return res.status(400).json({ msg: "societyName, name, email and password are required." });
+    }
+    if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
+      return res.status(400).json({ msg: "name must be between 2 and 100 characters." });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ msg: "Invalid email address." });
+    }
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({ msg: "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, and a digit." });
+    }
+    if (phone && !isValidPhone(phone)) {
+      return res.status(400).json({ msg: "Phone must be 7-15 digits." });
     }
 
     const society = await Society.findOne({ name: { $regex: new RegExp(`^${societyName.trim()}$`, "i") } });
@@ -80,7 +94,6 @@ router.get("/applications", auth, role("ADMIN"), async (req, res) => {
       societyId: req.user.societyId,
       status: "PENDING"
     }).select("-passwordHash").sort({ createdAt: -1 });
-
     res.json(applications);
   } catch (err) {
     console.error("list applications error:", err);
@@ -94,9 +107,8 @@ router.post("/applications/:id/accept", auth, role("ADMIN"), async (req, res) =>
   try {
     const application = await ResidentApplication.findOne({
       _id: req.params.id,
-      societyId: req.user.societyId
+      societyId: req.user.societyId,
     });
-
     if (!application) return res.status(404).json({ msg: "Application not found." });
     if (application.status !== "PENDING") {
       return res.status(400).json({ msg: `Application is already ${application.status.toLowerCase()}.` });
@@ -116,14 +128,13 @@ router.post("/applications/:id/accept", auth, role("ADMIN"), async (req, res) =>
       phone: application.phone,
       passwordHash: application.passwordHash,
       role: "RESIDENT",
-      isActive: false
+      isActive: false,
     });
 
     // Mark accepted and unset expiresAt so TTL won't delete this record
     application.status = "ACCEPTED";
     application.expiresAt = undefined;
     await application.save();
-
     res.json({ msg: "Application accepted. Resident account created. Assign a flat to activate the account.", userId: user._id });
   } catch (err) {
     if (err.code === 11000) {
@@ -140,9 +151,8 @@ router.post("/applications/:id/reject", auth, role("ADMIN"), async (req, res) =>
   try {
     const application = await ResidentApplication.findOne({
       _id: req.params.id,
-      societyId: req.user.societyId
+      societyId: req.user.societyId,
     });
-
     if (!application) return res.status(404).json({ msg: "Application not found." });
     if (application.status !== "PENDING") {
       return res.status(400).json({ msg: `Application is already ${application.status.toLowerCase()}.` });
@@ -169,42 +179,46 @@ router.post("/register-society", async (req, res) => {
     if (!societyName || !email || !password || !name) {
       return res.status(400).json({ msg: "societyName, name, email and password are required." });
     }
-
+    if (typeof societyName !== "string" || societyName.trim().length < 3 || societyName.trim().length > 100) {
+      return res.status(400).json({ msg: "societyName must be between 3 and 100 characters." });
+    }
+    if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
+      return res.status(400).json({ msg: "name must be between 2 and 100 characters." });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ msg: "Invalid email address." });
+    }
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({ msg: "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, and a digit." });
+    }
+    if (phone && !isValidPhone(phone)) {
+      return res.status(400).json({ msg: "Phone must be 7-15 digits." });
+    }
     if (!razorpayKeyId || !razorpayKeySecret) {
       return res.status(400).json({ msg: "razorpayKeyId and razorpayKeySecret are required." });
     }
-
-    // Validate Razorpay credentials before creating society
-    try {
-      const Razorpay = require("razorpay");
-      const testRazorpay = new Razorpay({
-        key_id: razorpayKeyId,
-        key_secret: razorpayKeySecret
-      });
-
-      // Test credentials by fetching payment methods (lightweight API call)
-      await testRazorpay.paymentLink.all({ count: 1 });
-    } catch (razorpayError) {
-      return res.status(400).json({ msg: "Invalid Razorpay credentials. Please verify your Key ID and Key Secret from Razorpay dashboard." });
+    if (typeof razorpayKeyId !== "string" || !razorpayKeyId.startsWith("rzp_")) {
+      return res.status(400).json({ msg: "razorpayKeyId must start with 'rzp_'." });
     }
 
-    // Prevent duplicate societies (case-insensitive)
+    // Prevent duplicate societies (case-insensitive) — check before hitting Razorpay API
     const existingSociety = await Society.findOne({
-      name: { $regex: new RegExp(`^${societyName.trim()}$`, "i") }
+      name: { $regex: new RegExp(`^${societyName.trim()}$`, "i") },
     });
     if (existingSociety) {
       return res.status(409).json({ msg: `A society named "${societyName}" already exists.` });
     }
 
+    // Note: Razorpay credentials are validated lazily on first payment attempt.
+    // Format checks above (rzp_ prefix, non-empty secret) are sufficient at registration.
     const society = await Society.create({
       name: societyName,
       maintenanceRatePerSqFt: 10,
       razorpayKeyId,
-      razorpayKeySecret
+      razorpayKeySecret: encrypt(razorpayKeySecret), // stored encrypted at rest
     });
 
     const hash = await bcrypt.hash(password, 10);
-
     const admin = await User.create({
       societyId: society._id,
       name,
@@ -212,23 +226,32 @@ router.post("/register-society", async (req, res) => {
       phone,
       passwordHash: hash,
       role: "ADMIN",
-      isActive: true
+      isActive: true,
     });
 
     res.json({ society, admin });
   } catch (error) {
-    console.error('Registration error:', error);
+    console.error("Registration error:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
-// Login
+// ─── Login ────────────────────────────────────────────────────────────────────
 router.post("/login", async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.body.email });
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ msg: "email and password are required." });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ msg: "Invalid email address." });
+    }
+
+    const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ msg: "Invalid credentials" });
 
-    const ok = await bcrypt.compare(req.body.password, user.passwordHash);
+    const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) return res.status(400).json({ msg: "Invalid credentials" });
 
     const token = jwt.sign(
@@ -239,7 +262,7 @@ router.post("/login", async (req, res) => {
 
     res.json({ token });
   } catch (error) {
-    console.error('Login error:', error);
+    console.error("Login error:", error);
     res.status(500).json({ error: error.message });
   }
 });

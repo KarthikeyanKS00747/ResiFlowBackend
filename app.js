@@ -4,8 +4,13 @@ const cors = require("cors");
 const app = express();
 // const port = 3000;
 
-// Enable CORS
-app.use(cors());
+// CORS: restrict to a comma-separated allow-list when CORS_ORIGINS is set;
+// otherwise allow all origins (local development).
+const corsOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : undefined));
 
 // Parse JSON bodies
 app.use(express.json());

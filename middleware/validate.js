@@ -38,7 +38,19 @@ function isValidTime(t) {
   return typeof t === 'string' && TIME_RE.test(t);
 }
 
+// Escape user input before embedding it in a RegExp (prevents regex injection / ReDoS)
+function escapeRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Case-insensitive exact-match filter for a society name
+function societyNameFilter(name) {
+  return { $regex: new RegExp(`^${escapeRegex(String(name).trim())}$`, 'i') };
+}
+
 module.exports = {
+  escapeRegex,
+  societyNameFilter,
   isValidEmail,
   isStrongPassword,
   isValidPhone,

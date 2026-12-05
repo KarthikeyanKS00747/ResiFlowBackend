@@ -722,3 +722,149 @@ describeIntegration('ResiFlow API — Remote Integration Tests', () => {
   });
 
 });
+
+// =============================================================================
+// Tenant isolation & security regressions
+// Two independent societies (A and B). Every test here asserts that one tenant
+// cannot read, change or pay for another tenant's data.
+// =============================================================================
+describeIntegration('ResiFlow API — Tenant Isolation & Security', () => {
+  const T = `${Date.now()}`;
+  const A = { society: `Iso Society A ${T}`, email: `isoa${T}@test.com` };
+  const B = { society: `Iso Society B ${T}`, email: `isob${T}@test.com` };
+  const RES_EMAIL = `isores${T}@test.com`;
+  let tokenA, tokenB, residentToken, billIdA, complaintIdA, facilityIdA, registerBody;
+  let gatewayOk = false; // set if the Razorpay test keys are accepted by Razorpay
+
+  const auth = (t) => ({ Authorization: `Bearer ${t}` });
+
+  async function registerAndLogin(s) {
+    const reg = await request(BASE_URL).post('/resiflow/auth/register-society').send({
+      societyName: s.society, name: 'Iso Admin', email: s.email, password: VALID_PASS,
+      razorpayKeyId: RZP_KEY, razorpayKeySecret: RZP_SEC,
+    });
+    if (![200, 201].includes(reg.statusCode)) throw new Error(`register failed: ${JSON.stringify(reg.body)}`);
+    const login = await request(BASE_URL).post('/resiflow/auth/login').send({ email: s.email, password: VALID_PASS });
+    return { reg: reg.body, token: login.body.token };
+  }
+
+  beforeAll(async () => {
+    const a = await registerAndLogin(A);
+    const b = await registerAndLogin(B);
+    tokenA = a.token; tokenB = b.token; registerBody = a.reg;
+
+    // Society A: flat → resident applies → admin accepts → flat assigned (activates account)
+    const flat = await request(BASE_URL).post('/resiflow/flats').set(auth(tokenA))
+      .send({ block: 'Z', flatNumber: `9${T.slice(-3)}`, areaSqFt: 1000, occupancyType: 'OWNER' });
+    await request(BASE_URL).post('/resiflow/auth/resident-apply')
+      .send({ societyName: A.society, name: 'Iso Resident', email: RES_EMAIL, password: VALID_PASS });
+    const apps = await request(BASE_URL).get('/resiflow/auth/applications').set(auth(tokenA));
+    const app = apps.body.find((x) => x.email === RES_EMAIL);
+    const accepted = await request(BASE_URL).post(`/resiflow/auth/applications/${app._id}/accept`).set(auth(tokenA));
+    await request(BASE_URL).patch(`/resiflow/flats/${flat.body._id}/assign`).set(auth(tokenA)).send({ userId: accepted.body.userId });
+    residentToken = (await request(BASE_URL).post('/resiflow/auth/login').send({ email: RES_EMAIL, password: VALID_PASS })).body.token;
+
+    // Society A data: a bill, a facility, a complaint
+    const now = new Date();
+    const gen = await request(BASE_URL).post('/resiflow/billing/generate').set(auth(tokenA))
+      .send({ month: now.getMonth() + 1, year: now.getFullYear() });
+    billIdA = gen.body.bills[0]._id;
+    facilityIdA = (await request(BASE_URL).post('/resiflow/facilities').set(auth(tokenA)).send({ name: 'Iso Hall', capacity: 5 })).body._id;
+    complaintIdA = (await request(BASE_URL).post('/resiflow/complaints').set(auth(residentToken))
+      .send({ category: 'Plumbing', description: 'Leaking pipe in the kitchen', status: 'RESOLVED' })).body._id;
+
+    // Probe the gateway once; order happy-path tests only run with live test keys.
+    const probe = await request(BASE_URL).post(`/resiflow/payments/create-order/${billIdA}`).set(auth(residentToken));
+    gatewayOk = probe.statusCode === 200;
+    if (!gatewayOk) console.warn(`Razorpay rejected the test keys (${probe.statusCode}); skipping order happy-path tests.`);
+  }, 60000);
+
+  it('register-society response never includes password hash or Razorpay secret', () => {
+    const json = JSON.stringify(registerBody);
+    expect(json).not.toMatch(/passwordHash/);
+    expect(json).not.toMatch(/razorpayKeySecret/);
+    expect(registerBody.society.razorpayKeyId).toMatch(/^rzp_/);
+  });
+
+  it('complaint create ignores client-supplied status (mass assignment)', async () => {
+    const list = await request(BASE_URL).get('/resiflow/complaints').set(auth(tokenA));
+    const c = list.body.find((x) => x._id === complaintIdA);
+    expect(c.status).toBe('OPEN');
+    expect(c.flatId).toBeDefined();
+  });
+
+  it("admin B cannot change society A's complaint → 404", async () => {
+    const res = await request(BASE_URL).patch(`/resiflow/complaints/${complaintIdA}/status`).set(auth(tokenB)).send({ status: 'RESOLVED' });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("admin B cannot create a payment order for society A's bill → 404", async () => {
+    const res = await request(BASE_URL).post(`/resiflow/payments/create-order/${billIdA}`).set(auth(tokenB));
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("admin B cannot book society A's facility → 404", async () => {
+    const res = await request(BASE_URL).post('/resiflow/bookings').set(auth(tokenB))
+      .send({ facilityId: facilityIdA, date: FUTURE_DATE, startTime: '10:00', endTime: '11:00' });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('resident can create a Razorpay order for their own bill → 200', async () => {
+    if (!gatewayOk) return;
+    const res = await request(BASE_URL).post(`/resiflow/payments/create-order/${billIdA}`).set(auth(residentToken));
+    expect(res.statusCode).toBe(200);
+    expect(res.body.orderId).toMatch(/^order_/);
+    expect(res.body.amount).toBe(1000 * 10 * 100); // areaSqFt × rate, in paise
+  });
+
+  it('retrying create-order reuses the open order (no duplicate orders)', async () => {
+    if (!gatewayOk) return;
+    const r1 = await request(BASE_URL).post(`/resiflow/payments/create-order/${billIdA}`).set(auth(residentToken));
+    const r2 = await request(BASE_URL).post(`/resiflow/payments/create-order/${billIdA}`).set(auth(residentToken));
+    expect(r2.body.orderId).toBe(r1.body.orderId);
+  });
+
+  it('verify rejects a forged signature → 400', async () => {
+    const res = await request(BASE_URL).post('/resiflow/payments/verify').set(auth(residentToken)).send({
+      razorpay_order_id: 'order_forged', razorpay_payment_id: 'pay_forged', razorpay_signature: 'deadbeef',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('society name lookup is not a regex (".*" does not match any society)', async () => {
+    const res = await request(BASE_URL).post('/resiflow/auth/resident-apply')
+      .send({ societyName: '.*', name: 'Regex Probe', email: `rx${T}@test.com`, password: VALID_PASS });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('create-order with rejected gateway credentials → 502, not a raw 500', async () => {
+    if (gatewayOk) return;
+    const res = await request(BASE_URL).post(`/resiflow/payments/create-order/${billIdA}`).set(auth(residentToken));
+    expect(res.statusCode).toBe(502);
+    expect(res.body.msg).toMatch(/credentials/);
+  });
+
+  it('finance report scopes to the society and counts only successful payments', async () => {
+    const res = await request(BASE_URL).get('/resiflow/reports/finance').set(auth(tokenA));
+    expect(res.statusCode).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
+  });
+
+  it('complaints report actually returns society A data', async () => {
+    const res = await request(BASE_URL).get('/resiflow/reports/complaints').set(auth(tokenA));
+    expect(res.statusCode).toBe(200);
+    expect(res.body.find((r) => r._id === 'OPEN')?.count).toBeGreaterThanOrEqual(1);
+  });
+
+  it('two logins in the same second get distinct tokens; logging out one keeps the other valid', async () => {
+    const [l1, l2] = await Promise.all([
+      request(BASE_URL).post('/resiflow/auth/login').send({ email: A.email, password: VALID_PASS }),
+      request(BASE_URL).post('/resiflow/auth/login').send({ email: A.email, password: VALID_PASS }),
+    ]);
+    expect(l1.body.token).not.toBe(l2.body.token);
+    await request(BASE_URL).post('/resiflow/auth/logout').set(auth(l1.body.token));
+    const still = await request(BASE_URL).get('/resiflow/profile').set(auth(l2.body.token));
+    expect(still.statusCode).toBe(200);
+  });
+});

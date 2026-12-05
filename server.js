@@ -1,7 +1,7 @@
 
 const app = require('./app');
 const connectDB = require('./db');
-const port = 3000;
+const port = Number(process.env.PORT) || 3000;
 
 connectDB()
 	.then(() => {

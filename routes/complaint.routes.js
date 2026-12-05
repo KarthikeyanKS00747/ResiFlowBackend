@@ -1,5 +1,6 @@
 const express = require("express");
 const Complaint = require("../models/Complaint");
+const User = require("../models/User");
 const auth = require("../middleware/authMiddleware");
 const role = require("../middleware/roleMiddleware");
 const {
@@ -29,8 +30,13 @@ router.post("/", auth, async (req, res) => {
       return res.status(400).json({ msg: `priority must be one of: ${COMPLAINT_PRIORITIES.join(", ")}.` });
     }
 
+    // Whitelist fields: status/resolvedAt/societyId must never come from the client.
+    const user = await User.findById(req.user.id).select("flatId");
     const complaint = await Complaint.create({
-      ...req.body,
+      category,
+      description: description.trim(),
+      ...(priority ? { priority } : {}),
+      flatId: user?.flatId || undefined,
       societyId: req.user.societyId,
       userId: req.user.id,
     });
@@ -65,7 +71,7 @@ router.patch("/:id/status", auth, role("ADMIN"), async (req, res) => {
       return res.status(400).json({ msg: `status must be one of: ${COMPLAINT_STATUSES.join(", ")}.` });
     }
 
-    const complaint = await Complaint.findById(id);
+    const complaint = await Complaint.findOne({ _id: id, societyId: req.user.societyId });
     if (!complaint) return res.status(404).json({ msg: "Complaint not found." });
 
     complaint.status = status;

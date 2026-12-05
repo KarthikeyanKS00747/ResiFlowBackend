@@ -16,7 +16,13 @@ function verifyRazorpaySignature(orderId, paymentId, signature, keySecret) {
     .update(body)
     .digest("hex");
 
-  return expectedSignature === signature;
+  // Constant-time comparison so response timing can't leak how many leading
+  // characters of a forged signature were correct.
+  if (typeof signature !== "string") return false;
+  const expected = Buffer.from(expectedSignature, "utf8");
+  const received = Buffer.from(signature, "utf8");
+  if (expected.length !== received.length) return false;
+  return crypto.timingSafeEqual(expected, received);
 }
 
 module.exports = verifyRazorpaySignature;

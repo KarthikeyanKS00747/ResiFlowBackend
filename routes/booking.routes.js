@@ -55,8 +55,10 @@ router.post("/", auth, async (req, res) => {
     }
 
     // Capacity check — count approved bookings for this slot
-    const facility = await Facility.findById(facilityId);
+    // Tenant isolation: only facilities belonging to the caller's society
+    const facility = await Facility.findOne({ _id: facilityId, societyId: req.user.societyId });
     if (!facility) return res.status(404).json({ msg: "Facility not found." });
+    if (facility.isActive === false) return res.status(400).json({ msg: "Facility is not currently available." });
 
     if (facility.capacity && facility.capacity > 0) {
       const nextDay = new Date(bookingDate);
@@ -102,7 +104,7 @@ router.patch("/:id/approve", auth, role("ADMIN"), async (req, res) => {
     }
 
     // Re-check capacity before approving
-    const facility = await Facility.findById(booking.facilityId);
+    const facility = await Facility.findOne({ _id: booking.facilityId, societyId: req.user.societyId });
     if (facility && facility.capacity && facility.capacity > 0) {
       const bookingDate = new Date(booking.date);
       const nextDay = new Date(bookingDate);

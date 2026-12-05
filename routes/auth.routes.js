@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -7,7 +8,7 @@ const ResidentApplication = require("../models/ResidentApplication");
 const TokenBlacklist = require("../models/TokenBlacklist");
 const auth = require("../middleware/authMiddleware");
 const role = require("../middleware/roleMiddleware");
-const { isValidEmail, isStrongPassword, isValidPhone } = require("../middleware/validate");
+const { isValidEmail, isStrongPassword, isValidPhone, societyNameFilter } = require("../middleware/validate");
 const { encrypt } = require("../utils/encrypt");
 
 const router = express.Router();
@@ -53,7 +54,10 @@ router.post("/resident-apply", async (req, res) => {
       return res.status(400).json({ msg: "Phone must be 7-15 digits." });
     }
 
-    const society = await Society.findOne({ name: { $regex: new RegExp(`^${societyName.trim()}$`, "i") } });
+    if (typeof societyName !== "string") {
+      return res.status(400).json({ msg: "societyName must be a string." });
+    }
+    const society = await Society.findOne({ name: societyNameFilter(societyName) });
     if (!society) return res.status(404).json({ msg: `Society "${societyName}" not found.` });
 
     const societyId = society._id;
@@ -202,9 +206,7 @@ router.post("/register-society", async (req, res) => {
     }
 
     // Prevent duplicate societies (case-insensitive) — check before hitting Razorpay API
-    const existingSociety = await Society.findOne({
-      name: { $regex: new RegExp(`^${societyName.trim()}$`, "i") },
-    });
+    const existingSociety = await Society.findOne({ name: societyNameFilter(societyName) });
     if (existingSociety) {
       return res.status(409).json({ msg: `A society named "${societyName}" already exists.` });
     }
@@ -229,7 +231,23 @@ router.post("/register-society", async (req, res) => {
       isActive: true,
     });
 
-    res.json({ society, admin });
+    // Never echo secrets back: no password hash, no (even encrypted) Razorpay secret.
+    res.status(201).json({
+      society: {
+        _id: society._id,
+        name: society.name,
+        maintenanceRatePerSqFt: society.maintenanceRatePerSqFt,
+        razorpayKeyId: society.razorpayKeyId,
+        createdAt: society.createdAt,
+      },
+      admin: {
+        _id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        phone: admin.phone,
+        role: admin.role,
+      },
+    });
   } catch (error) {
     console.error("Registration error:", error);
     res.status(500).json({ error: error.message });
@@ -248,16 +266,37 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ msg: "Invalid email address." });
     }
 
-    const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ msg: "Invalid credentials" });
+    // Emails are unique per society, not globally, so one email can map to
+    // several accounts. Optionally narrow by societyName; otherwise pick the
+    // single account whose password matches, and ask for the society if ambiguous.
+    const { societyName } = req.body;
+    const query = { email };
+    if (societyName !== undefined) {
+      if (typeof societyName !== "string") {
+        return res.status(400).json({ msg: "societyName must be a string." });
+      }
+      const society = await Society.findOne({ name: societyNameFilter(societyName) }).select("_id");
+      if (!society) return res.status(400).json({ msg: "Invalid credentials" });
+      query.societyId = society._id;
+    }
 
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) return res.status(400).json({ msg: "Invalid credentials" });
+    const candidates = await User.find(query);
+    const matches = [];
+    for (const candidate of candidates) {
+      if (await bcrypt.compare(password, candidate.passwordHash)) matches.push(candidate);
+    }
+    if (matches.length === 0) return res.status(400).json({ msg: "Invalid credentials" });
+    if (matches.length > 1) {
+      return res.status(409).json({ msg: "This email is registered in more than one society. Please provide societyName." });
+    }
+    const user = matches[0];
 
     const token = jwt.sign(
       { id: user._id, role: user.role, societyId: user.societyId },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+      // jwtid makes every token unique; without it two logins in the same second
+      // produce identical tokens, so logging out one session kills the other.
+      { expiresIn: "7d", jwtid: crypto.randomUUID() }
     );
 
     res.json({ token });
